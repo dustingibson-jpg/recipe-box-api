@@ -1,3 +1,5 @@
+from werkzeug.security import generate_password_hash
+from datetime import datetime, timezone
 """Recipe Box API — BE104 course skeleton.
 
 A working Flask + SQLite CRUD API for recipes. It stores data perfectly —
@@ -128,5 +130,37 @@ def delete_recipe(recipe_id):
     return "", 204
 
 
+
+@app.route('/register', methods=['POST'])
+def register():
+    data = request.get_json() or {}
+
+    username = data.get('username')
+    email = data.get('email')
+    password = data.get('password')
+
+    if not username or not email or not password:
+        return jsonify({"error": "username, email, and password are required"}), 400
+
+    password_hash = generate_password_hash(password, method="pbkdf2:sha256")
+    created_at = datetime.now(timezone.utc).isoformat()
+
+    db = get_db()
+    try:
+        cursor = db.execute(
+            "INSERT INTO users (username, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (username, email, password_hash, created_at),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "username or email already exists"}), 409
+    except Exception:
+        return jsonify({"error": "could not create user"}), 500
+
+    return jsonify({
+        "id": cursor.lastrowid,
+        "username": username,
+        "email": email
+    }), 201
 if __name__ == "__main__":
     app.run(debug=True)
