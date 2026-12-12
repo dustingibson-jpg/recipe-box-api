@@ -1,4 +1,4 @@
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timezone
 """Recipe Box API — BE104 course skeleton.
 
@@ -162,5 +162,28 @@ def register():
         "username": username,
         "email": email
     }), 201
+
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json() or {}
+    username = data.get("username")
+    password = data.get("password")
+
+    if not username or not password:
+        return jsonify({"error": "Invalid request"}), 400
+
+    db = get_db()
+    row = db.execute(
+        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+    if row is None or not check_password_hash(row["password_hash"], password):
+        return jsonify({"error": "Invalid credentials"}), 401
+
+    return jsonify({
+        "id": row["id"],
+        "username": row["username"]
+    }), 200
 if __name__ == "__main__":
     app.run(debug=True)
